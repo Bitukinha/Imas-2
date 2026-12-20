@@ -422,6 +422,19 @@ export async function exportPendenciasPdf(data: PendenciasExportData) {
         ...data.slots.map((s) => (i.porSlot[s] > 0 ? String(i.porSlot[s]) : "—")),
         String(i.total),
       ]),
+      // Soma por turno no período.
+      foot: [
+        [
+          "Total",
+          "",
+          ...data.slots.map((s) =>
+            String(data.porIma.reduce((soma, i) => soma + i.porSlot[s], 0)),
+          ),
+          String(data.pendencias.length),
+        ],
+      ],
+      footStyles: { fillColor: [230, 240, 233], textColor: 20, fontStyle: "bold" },
+      showFoot: "lastPage",
       styles: { fontSize: 9 },
       headStyles,
       margin: tableMargin,

@@ -26,6 +26,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -300,6 +301,48 @@ function PendenciasPage() {
         />
       </div>
 
+      {/* SOMA POR TURNO */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Soma por turno</CardTitle>
+          <CardDescription>Pendências de cada turno em {resolvido.titulo.toLowerCase()}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div
+            className={`grid gap-3 sm:grid-cols-2 ${slotsVisiveis.length === 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+          >
+            {slotsVisiveis.map((s) => {
+              const total = porSlot[s].total;
+              const pct =
+                pendenciasFiltradas.length > 0
+                  ? Math.round((total / pendenciasFiltradas.length) * 100)
+                  : 0;
+              return (
+                <div key={s} className="rounded-lg border p-3">
+                  <div className="text-sm text-muted-foreground">{slotLabel(s)}</div>
+                  <div
+                    className={`mt-1 text-2xl font-bold ${total > 0 ? "text-destructive" : "text-foreground"}`}
+                  >
+                    {total}
+                  </div>
+                  <div className="text-xs text-muted-foreground">{pct}% do total</div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-destructive" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <div className="text-sm text-muted-foreground">Total</div>
+              <div className="mt-1 text-2xl font-bold">{pendenciasFiltradas.length}</div>
+              <div className="mt-2 text-xs text-muted-foreground">
+                {filtroSlot === "all" ? "Todos os turnos" : slotLabel(filtroSlot)}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="ima">
         <TabsList>
           <TabsTrigger value="ima">Por ímã</TabsTrigger>
@@ -370,6 +413,21 @@ function PendenciasPage() {
                         </TableRow>
                       ))}
                     </TableBody>
+                    <TableFooter>
+                      <TableRow>
+                        <TableCell className="font-semibold" colSpan={2}>
+                          Total
+                        </TableCell>
+                        {slotsVisiveis.map((s) => (
+                          <TableCell key={s} className="font-semibold">
+                            {porSlot[s].total}
+                          </TableCell>
+                        ))}
+                        <TableCell className="text-right font-semibold">
+                          {pendenciasFiltradas.length}
+                        </TableCell>
+                      </TableRow>
+                    </TableFooter>
                   </Table>
                 </>
               )}
