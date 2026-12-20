@@ -89,6 +89,23 @@ export const listRegistrosPeriodo = createServerFn()
     return baseSelect().where(filtrosWhere(data)).orderBy(desc(registrosLimpeza.dataHora));
   });
 
+// Registro mais recente do ímã no turno em andamento, para avisar antes de duplicar.
+export const buscarRegistroNoTurno = createServerFn()
+  .validator(z.object({ imaId: z.string(), turno: turnoSchema, desde: z.string() }))
+  .handler(async ({ data }) => {
+    const [row] = await baseSelect()
+      .where(
+        and(
+          eq(registrosLimpeza.imaId, data.imaId),
+          eq(registrosLimpeza.turno, data.turno),
+          gte(registrosLimpeza.dataHora, new Date(data.desde)),
+        ),
+      )
+      .orderBy(desc(registrosLimpeza.dataHora))
+      .limit(1);
+    return row ?? null;
+  });
+
 export const deleteRegistro = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {

@@ -89,6 +89,17 @@ export function diaOperacional(date: Date): Date {
   return d;
 }
 
+/** Momento em que começou o turno em andamento (o turno C pode ter começado ontem). */
+export function inicioTurnoAtual(date = new Date()): Date {
+  const t = turnoAtual(date);
+  const dia = new Date(date);
+  dia.setHours(0, 0, 0, 0);
+  const base = t === "C" ? diaOperacional(date) : dia;
+  const inicio = new Date(base);
+  inicio.setMinutes(inicioTurnos(base)[t]);
+  return inicio;
+}
+
 /** Limpeza feita em sábado ou domingo na escala 5x2: trabalho extra, fora da aderência. */
 export function isExtra(dataHora: string | Date): boolean {
   const dia = diaOperacional(new Date(dataHora));

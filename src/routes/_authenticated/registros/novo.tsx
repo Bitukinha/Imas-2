@@ -16,11 +16,21 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Upload, Camera, X } from "lucide-react";
-import { isExtra, turnoAtual, turnoLabel, TURNOS } from "@/lib/turno";
+import { inicioTurnoAtual, isExtra, turnoAtual, turnoLabel, TURNOS } from "@/lib/turno";
 import { listImasAtivos } from "@/server/imas";
 import { listUsuariosPorPapel } from "@/server/usuarios";
 import { uploadArquivo } from "@/server/arquivos";
-import { createRegistro } from "@/server/registros";
+import { buscarRegistroNoTurno, createRegistro } from "@/server/registros";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { compressImageToBase64 } from "@/lib/image";
 
 export const Route = createFileRoute("/_authenticated/registros/novo")({
@@ -28,6 +38,7 @@ export const Route = createFileRoute("/_authenticated/registros/novo")({
 });
 
 type StatusOpt = "conforme" | "nao_conforme";
+type Duplicado = NonNullable<Awaited<ReturnType<typeof buscarRegistroNoTurno>>>;
 
 function NovoRegistroPage() {
   const navigate = useNavigate();
@@ -42,6 +53,8 @@ function NovoRegistroPage() {
   const [fotoConforme, setFotoConforme] = useState<File | null>(null);
   const [fotoSujo, setFotoSujo] = useState<File | null>(null);
   const [fotoLimpo, setFotoLimpo] = useState<File | null>(null);
+  /** Registro já feito para o ímã neste turno: abre a confirmação. */
+  const [duplicado, setDuplicado] = useState<Duplicado | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setTurno(turnoAtual()), 60_000);
@@ -71,7 +84,8 @@ function NovoRegistroPage() {
   const qc = useQueryClient();
 
   const submit = useMutation({
-    mutationFn: async () => {
+    // confirmado = usuário já viu o aviso de registro repetido e quer salvar mesmo assim.
+    mutationFn: async (confirmado: boolean): Promise<{ duplicado: Duplicado | null }> => {
       if (!imaId) throw new Error("Selecione o ímã");
       if (!responsavelId) throw new Error("Selecione o responsável");
       if (status === "conforme" && !fotoConforme) throw new Error("Anexe uma foto do ímã conforme");
@@ -83,6 +97,14 @@ function NovoRegistroPage() {
 
       const ima = imas?.find((i) => i.id === imaId);
       if (!ima) throw new Error("Ímã inválido");
+
+      // Confere antes de enviar as fotos, para não subir fotos à toa se o usuário desistir.
+      if (!confirmado) {
+        const existente = await buscarRegistroNoTurno({
+          data: { imaId, turno, desde: inicioTurnoAtual().toISOString() },
+        });
+        if (existente) return { duplicado: existente };
+      }
 
       const [fotoConfId, fotoSujoId, fotoLimpoId] = await Promise.all([
         fotoConforme ? uploadFoto(fotoConforme) : Promise.resolve(undefined),
@@ -105,8 +127,14 @@ function NovoRegistroPage() {
           fotoLimpoId: fotoLimpoId,
         },
       });
+      return { duplicado: null };
     },
-    onSuccess: () => {
+    onSuccess: ({ duplicado }) => {
+      if (duplicado) {
+        setDuplicado(duplicado);
+        return;
+      }
+      setDuplicado(null);
       toast.success("Registro salvo");
       qc.invalidateQueries({ queryKey: ["pendencias-hoje"] });
       navigate({ to: "/registros" });
@@ -275,12 +303,48 @@ function NovoRegistroPage() {
         </Button>
         <Button
           className="w-full sm:w-auto"
-          onClick={() => submit.mutate()}
+          onClick={() => submit.mutate(false)}
           disabled={submit.isPending}
         >
           {submit.isPending ? "Salvando..." : "Salvar registro"}
         </Button>
       </div>
+
+      <AlertDialog open={!!duplicado} onOpenChange={(o) => !o && setDuplicado(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ímã já registrado neste turno</AlertDialogTitle>
+            <AlertDialogDescription>
+              {duplicado && (
+                <>
+                  O ímã <strong>{duplicado.imaCodigo?.trim()}</strong> já foi registrado neste
+                  turno por <strong>{duplicado.responsavelNome ?? "—"}</strong> às{" "}
+                  <strong>
+                    {new Date(duplicado.dataHora).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </strong>{" "}
+                  ({duplicado.status === "conforme" ? "conforme" : "não conforme"}). Deseja salvar
+                  outro registro mesmo assim?
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submit.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={submit.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                submit.mutate(true);
+              }}
+            >
+              {submit.isPending ? "Salvando..." : "Salvar mesmo assim"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
