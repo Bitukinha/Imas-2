@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Accordion,
   AccordionItem,
@@ -151,7 +152,13 @@ function PendenciasPage() {
   const porIma = useMemo(() => {
     const map = new Map<
       string,
-      { imaCodigo: string; setorNome: string; total: number; porSlot: Record<Slot, number> }
+      {
+        imaCodigo: string;
+        setorNome: string;
+        total: number;
+        porSlot: Record<Slot, number>;
+        dias: Record<Slot, PendenciaItem[]>;
+      }
     >();
     pendenciasFiltradas.forEach((p) => {
       const cur = map.get(p.imaId) ?? {
@@ -159,9 +166,11 @@ function PendenciasPage() {
         setorNome: p.setorNome,
         total: 0,
         porSlot: vazioPorSlot(),
+        dias: { A: [], B: [], C: [], D: [] },
       };
       cur.total++;
       cur.porSlot[p.slot]++;
+      cur.dias[p.slot].push(p);
       map.set(p.imaId, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
@@ -375,9 +384,15 @@ function PendenciasPage() {
                         <div className="mt-2 flex flex-wrap gap-1">
                           {slotsVisiveis.map((s) =>
                             i.porSlot[s] > 0 ? (
-                              <Badge key={s} variant="outline">
-                                {slotLabel(s)}: {i.porSlot[s]}
-                              </Badge>
+                              <DiasPendentesPopover
+                                key={s}
+                                titulo={`${i.imaCodigo} — ${slotLabel(s)}`}
+                                dias={i.dias[s]}
+                              >
+                                <Badge variant="outline" className="cursor-pointer">
+                                  {slotLabel(s)}: {i.porSlot[s]}
+                                </Badge>
+                              </DiasPendentesPopover>
                             ) : null,
                           )}
                         </div>
@@ -403,7 +418,17 @@ function PendenciasPage() {
                           {slotsVisiveis.map((s) => (
                             <TableCell key={s}>
                               {i.porSlot[s] > 0 ? (
-                                <Badge variant="destructive">{i.porSlot[s]}</Badge>
+                                <DiasPendentesPopover
+                                  titulo={`${i.imaCodigo} — ${slotLabel(s)}`}
+                                  dias={i.dias[s]}
+                                >
+                                  <Badge
+                                    variant="destructive"
+                                    className="cursor-pointer hover:ring-2 hover:ring-destructive/30"
+                                  >
+                                    {i.porSlot[s]}
+                                  </Badge>
+                                </DiasPendentesPopover>
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
@@ -587,6 +612,53 @@ function PendenciasPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Lista os dias de pendência de um ímã num turno, ao clicar no número. */
+function DiasPendentesPopover({
+  titulo,
+  dias,
+  children,
+}: {
+  titulo: string;
+  dias: PendenciaItem[];
+  children: React.ReactNode;
+}) {
+  const ordenados = [...dias].sort((a, b) => b.diaKey.localeCompare(a.diaKey));
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`Ver dias: ${titulo}`} className="rounded-md">
+          {children}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3" align="start">
+        <div className="text-sm font-medium">{titulo.trim()}</div>
+        <div className="mb-2 text-xs text-muted-foreground">
+          {dias.length} {dias.length === 1 ? "dia sem limpeza" : "dias sem limpeza"}
+        </div>
+        <ul className="max-h-64 space-y-1 overflow-y-auto">
+          {ordenados.map((p) => (
+            <li key={p.diaKey} className="flex items-center justify-between gap-2 text-sm">
+              <span className="capitalize">
+                {p.dia.toLocaleDateString("pt-BR", {
+                  weekday: "short",
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                })}
+              </span>
+              {!p.atrasado && (
+                <Badge variant="outline" className="text-xs">
+                  Em andamento
+                </Badge>
+              )}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
