@@ -2,8 +2,9 @@
 // (base64, ~33% maior) estoura o limite de request body do Vercel (4.5MB).
 export async function compressImageToBase64(
   file: File,
-  maxDimension = 1600,
-  quality = 0.75,
+  // 1280 px / 0,6: cerca de metade do tamanho de 1600 px / 0,75, ainda legível para auditoria.
+  maxDimension = 1280,
+  quality = 0.6,
 ): Promise<{ base64: string; contentType: string }> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
