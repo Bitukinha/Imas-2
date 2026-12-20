@@ -388,7 +388,7 @@ function PendenciasPage() {
                   <CardTitle>{slotLabel(s)}</CardTitle>
                   <CardDescription>
                     {porSlot[s].total} pendências no período
-                    {s === "D" && " · 1 limpeza por dia, seg a sáb"}
+                    {s === "D" && " · 1 limpeza por dia, seg a sex"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -422,9 +422,7 @@ function PendenciasPage() {
           <Card>
             <CardHeader>
               <CardTitle>Pendências por dia</CardTitle>
-              <CardDescription>
-                Dias úteis (segunda a sábado) com limpezas em aberto
-              </CardDescription>
+              <CardDescription>Dias úteis (segunda a sexta) com limpezas em aberto</CardDescription>
             </CardHeader>
             <CardContent>
               {porDia.length === 0 ? (

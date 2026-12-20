@@ -155,7 +155,7 @@ export function EditarRegistroDialog({
               <SelectContent>
                 {(["A", "B", "C"] as Turno[]).map((t) => (
                   <SelectItem key={t} value={t}>
-                    {turnoLabel(t)}
+                    {turnoLabel(t, dataHora ? new Date(dataHora) : undefined)}
                   </SelectItem>
                 ))}
               </SelectContent>

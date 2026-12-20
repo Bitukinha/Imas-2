@@ -19,14 +19,14 @@ import {
   type PendenciaItem,
   type Slot,
 } from "@/lib/pendencias";
-import { diaKey, diaOperacional, turnoAtual } from "@/lib/turno";
+import { diaKey, diaOperacional, inicioTurnos, isDiaPrevisto, turnoAtual } from "@/lib/turno";
 
 const DISPENSADO_KEY = "alerta-pendencias-dispensado";
 
 /**
  * Pendências do turno em andamento, de acordo com a hora: no turno C mostra só o turno C, etc.
  * Ímãs de horário comercial aparecem só enquanto a janela 08:00–17:00 está aberta.
- * A chave da query inclui o dia operacional (06:00 até 06:00 do dia seguinte), então quando
+ * A chave da query inclui o dia operacional (do início do turno A ao fim do turno C), então quando
  * vira o dia o alerta é recalculado do zero.
  */
 function usePendenciasTurno() {
@@ -45,7 +45,7 @@ function usePendenciasTurno() {
     queryKey: ["pendencias-hoje", hojeKey],
     queryFn: () => {
       const inicio = new Date(hoje);
-      inicio.setHours(6, 0, 0, 0);
+      inicio.setHours(0, inicioTurnos(hoje).A, 0, 0);
       return listRegistrosPeriodo({
         data: { de: inicio.toISOString(), ate: fimBuscaRegistros(hoje).toISOString() },
       });
@@ -81,7 +81,7 @@ function usePendenciasTurno() {
     pendencias,
     porSlot,
     carregado: !!imas && !!registros && !!paradas,
-    domingo: hoje.getDay() === 0,
+    folga: !isDiaPrevisto(hoje),
     parado: diaTodoParado(paradas ?? [], hojeKey),
   };
 }
@@ -109,7 +109,7 @@ function ListaPendencias({ porSlot }: { porSlot: Record<Slot, PendenciaItem[]> }
 
 /** Sino no cabeçalho com o total de pendências do turno atual. */
 export function AlertaPendenciasSino() {
-  const { hoje, pendencias, porSlot, turno, carregado, domingo, parado } = usePendenciasTurno();
+  const { hoje, pendencias, porSlot, turno, carregado, folga, parado } = usePendenciasTurno();
   const total = pendencias.length;
 
   return (
@@ -142,8 +142,10 @@ export function AlertaPendenciasSino() {
         </div>
         {!carregado ? (
           <p className="text-sm text-muted-foreground">Carregando...</p>
-        ) : domingo ? (
-          <p className="text-sm text-muted-foreground">Domingo — sem limpezas previstas.</p>
+        ) : folga ? (
+          <p className="text-sm text-muted-foreground">
+            Fim de semana — sem limpezas previstas. O que for registrado conta como extra.
+          </p>
         ) : parado ? (
           <p className="text-sm text-muted-foreground">Dia parado — sem limpezas previstas.</p>
         ) : total === 0 ? (

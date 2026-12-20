@@ -1,64 +1,18 @@
 export type Turno = "A" | "B" | "C";
 
-/**
- * Turnos:
- *  A: 06:00 – 14:20
- *  B: 14:20 – 22:40
- *  C: 22:40 – 06:00
- */
-export function turnoAtual(date = new Date()): Turno {
-  const minutos = date.getHours() * 60 + date.getMinutes();
-  const A_INI = 6 * 60;
-  const B_INI = 14 * 60 + 20;
-  const C_INI = 22 * 60 + 40;
-  if (minutos >= A_INI && minutos < B_INI) return "A";
-  if (minutos >= B_INI && minutos < C_INI) return "B";
-  return "C";
-}
-
-export function turnoLabel(t: Turno): string {
-  return {
-    A: "Turno A (06:00 – 14:20)",
-    B: "Turno B (14:20 – 22:40)",
-    C: "Turno C (22:40 – 06:00)",
-  }[t];
-}
-
-/**
- * Dias úteis na escala 6x1 (segunda a sábado).
- * Retorna quantos dias úteis existem entre duas datas (inclusive).
- */
-export function diasUteis6x1(inicio: Date, fim: Date): number {
-  let count = 0;
-  const d = new Date(inicio);
-  d.setHours(0, 0, 0, 0);
-  const end = new Date(fim);
-  end.setHours(0, 0, 0, 0);
-  while (d <= end) {
-    const dow = d.getDay(); // 0 dom, 6 sab
-    if (dow !== 0) count++;
-    d.setDate(d.getDate() + 1);
-  }
-  return count;
-}
-
-/**
- * Mesma regra de diasUteis6x1, mas retorna a lista de datas (00:00) em vez da contagem.
- */
-export function diasUteis6x1Lista(inicio: Date, fim: Date): Date[] {
-  const dias: Date[] = [];
-  const d = new Date(inicio);
-  d.setHours(0, 0, 0, 0);
-  const end = new Date(fim);
-  end.setHours(0, 0, 0, 0);
-  while (d <= end) {
-    if (d.getDay() !== 0) dias.push(new Date(d));
-    d.setDate(d.getDate() + 1);
-  }
-  return dias;
-}
-
 export const TURNOS: Turno[] = ["A", "B", "C"];
+
+/** Primeiro dia da escala 5x2 (AAAA-MM-DD). Dias anteriores continuam na escala 6x1. */
+export const INICIO_ESCALA_5X2 = "2026-12-16";
+
+/** Início de cada turno em minutos a partir das 00:00. Cada turno termina quando o próximo começa. */
+type InicioTurnos = Record<Turno, number>;
+
+/** Escala 6x1 (segunda a sábado): A 06:00–14:20, B 14:20–22:40, C 22:40–06:00. */
+const INICIOS_6X1: InicioTurnos = { A: 6 * 60, B: 14 * 60 + 20, C: 22 * 60 + 40 };
+
+/** Escala 5x2 (segunda a sexta): A 06:10–14:22, B 14:22–22:22, C 22:22–06:10. */
+const INICIOS_5X2: InicioTurnos = { A: 6 * 60 + 10, B: 14 * 60 + 22, C: 22 * 60 + 22 };
 
 /** Chave AAAA-MM-DD em horário local, para agrupar/comparar datas por dia. */
 export function diaKey(date: Date): string {
@@ -68,13 +22,75 @@ export function diaKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function isEscala5x2(dia: Date) {
+  return diaKey(dia) >= INICIO_ESCALA_5X2;
+}
+
+/** Início dos turnos (em minutos) na escala vigente no dia. */
+export function inicioTurnos(dia: Date): InicioTurnos {
+  return isEscala5x2(dia) ? INICIOS_5X2 : INICIOS_6X1;
+}
+
+function minutosDoDia(date: Date) {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+export function turnoAtual(date = new Date()): Turno {
+  const minutos = minutosDoDia(date);
+  const inicio = inicioTurnos(date);
+  if (minutos >= inicio.A && minutos < inicio.B) return "A";
+  if (minutos >= inicio.B && minutos < inicio.C) return "B";
+  return "C";
+}
+
+function formatarHora(minutos: number) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(Math.floor(minutos / 60))}:${p(minutos % 60)}`;
+}
+
+/** Nome do turno com os horários da escala vigente no dia (padrão: hoje). */
+export function turnoLabel(t: Turno, dia = new Date()): string {
+  const inicio = inicioTurnos(dia);
+  const fim = { A: inicio.B, B: inicio.C, C: inicio.A }[t];
+  return `Turno ${t} (${formatarHora(inicio[t])} – ${formatarHora(fim)})`;
+}
+
 /**
- * Dia operacional: o turno C começa às 22:40 e termina às 06:00 do dia seguinte, então
- * tudo que acontece entre 00:00 e 06:00 pertence ao dia anterior (dia em que o turno C começou).
+ * Dia com limpeza prevista: segunda a sexta na escala 5x2 (segunda a sábado na 6x1).
+ */
+export function isDiaPrevisto(dia: Date): boolean {
+  const dow = dia.getDay(); // 0 dom, 6 sab
+  if (dow === 0) return false;
+  return dow !== 6 || !isEscala5x2(dia);
+}
+
+/** Dias previstos na escala entre duas datas (inclusive), às 00:00. */
+export function diasPrevistosLista(inicio: Date, fim: Date): Date[] {
+  const dias: Date[] = [];
+  const d = new Date(inicio);
+  d.setHours(0, 0, 0, 0);
+  const end = new Date(fim);
+  end.setHours(0, 0, 0, 0);
+  while (d <= end) {
+    if (isDiaPrevisto(d)) dias.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return dias;
+}
+
+/**
+ * Dia operacional: o turno C atravessa a meia-noite, então tudo que acontece antes do início
+ * do turno A pertence ao dia anterior (dia em que o turno C começou).
  */
 export function diaOperacional(date: Date): Date {
   const d = new Date(date);
-  if (d.getHours() < 6) d.setDate(d.getDate() - 1);
+  if (minutosDoDia(d) < inicioTurnos(d).A) d.setDate(d.getDate() - 1);
   d.setHours(0, 0, 0, 0);
   return d;
+}
+
+/** Limpeza feita em sábado ou domingo na escala 5x2: trabalho extra, fora da aderência. */
+export function isExtra(dataHora: string | Date): boolean {
+  const dia = diaOperacional(new Date(dataHora));
+  return isEscala5x2(dia) && !isDiaPrevisto(dia);
 }

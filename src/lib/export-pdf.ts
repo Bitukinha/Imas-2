@@ -1,3 +1,4 @@
+import { isExtra } from "@/lib/turno";
 import { getArquivo } from "@/server/arquivos";
 
 type RegistroRow = {
@@ -60,7 +61,7 @@ export async function exportRegistrosPdf(registros: RegistroRow[], periodo?: Per
     ],
     body: registros.map((r) => [
       new Date(r.dataHora).toLocaleString("pt-BR"),
-      `Turno ${r.turno}`,
+      `Turno ${r.turno}${isExtra(r.dataHora) ? " (extra)" : ""}`,
       r.imaCodigo ?? "—",
       r.setorNome ?? "—",
       r.responsavelNome ?? "—",
@@ -89,7 +90,7 @@ async function buildRegistroDetalhePdf(detalhe: RegistroDetalhe) {
   doc.setFontSize(10);
   const fields: [string, string][] = [
     ["Data/Hora", new Date(detalhe.dataHora).toLocaleString("pt-BR")],
-    ["Turno", `Turno ${detalhe.turno}`],
+    ["Turno", `Turno ${detalhe.turno}${isExtra(detalhe.dataHora) ? " (extra)" : ""}`],
     ["Ímã", detalhe.imaCodigo ?? "—"],
     ["Setor", detalhe.setorNome ?? "—"],
     ["Responsável", detalhe.responsavelNome ?? "—"],
@@ -273,7 +274,7 @@ export async function exportDashboardPdf(data: DashboardExportData) {
 
   autoTable(doc, {
     startY: 70,
-    head: [["Total de registros", "Conformidade", "Não conformidades", "Aderência 6x1"]],
+    head: [["Total de registros", "Conformidade", "Não conformidades", "Aderência 5x2"]],
     body: [
       [
         `${data.stats.total}`,

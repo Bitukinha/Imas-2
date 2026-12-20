@@ -23,7 +23,7 @@ import {
   Legend,
 } from "recharts";
 import { CheckCircle2, AlertTriangle, Activity, TrendingUp, FileDown } from "lucide-react";
-import { diaKey, diasUteis6x1Lista, TURNOS, turnoLabel, type Turno } from "@/lib/turno";
+import { diaKey, diasPrevistosLista, isExtra, TURNOS, turnoLabel, type Turno } from "@/lib/turno";
 import { listParadas } from "@/server/paradas";
 import { PeriodoFilter } from "@/components/PeriodoFilter";
 import { periodoInicial, resolverPeriodo, type Periodo } from "@/lib/periodo";
@@ -53,7 +53,7 @@ function DashboardPage() {
   const desde = resolvido.inicio ?? new Date(0);
   const ate = resolvido.fim;
 
-  // Busca até as 06:00 seguintes para incluir o turno C do último dia na aderência.
+  // Busca até a manhã seguinte para incluir o turno C do último dia na aderência.
   const { data: registrosBusca, isLoading } = useQuery({
     queryKey: ["dashboard-registros", desde.toISOString(), ate.toISOString()],
     queryFn: () =>
@@ -81,6 +81,7 @@ function DashboardPage() {
     const conformes = registros?.filter((r) => r.status === "conforme").length ?? 0;
     const naoConformes = total - conformes;
     const acoes = registros?.filter((r) => r.acaoTomada).length ?? 0;
+    const extras = registros?.filter((r) => isExtra(r.dataHora)).length ?? 0;
     const pctConforme = total > 0 ? Math.round((conformes / total) * 100) : 0;
 
     const turnos: Record<Turno, { conforme: number; nao_conforme: number; total: number }> = {
@@ -118,11 +119,11 @@ function DashboardPage() {
       .sort((a, b) => b.nao_conforme - a.nao_conforme)
       .slice(0, 6);
 
-    // Aderência 6x1 (seg a sáb): ímãs por turno = 3 limpezas/dia; ímãs comerciais = 1/dia.
+    // Aderência à escala (5x2, seg a sex): ímãs por turno = 3 limpezas/dia; ímãs comerciais = 1/dia.
     // Esperados e realizados vêm da mesma regra da tela de Pendências.
     // Dias em que a fábrica toda parou não contam como dias úteis.
     const fimDiasUteis = ate < agora ? ate : agora;
-    const diasUteis = diasUteis6x1Lista(desde, fimDiasUteis).filter(
+    const diasUteis = diasPrevistosLista(desde, fimDiasUteis).filter(
       (d) => !diaTodoParado(paradas ?? [], diaKey(d)),
     ).length;
     const { pendencias, esperadosPorSlot, esperados } = calcularPendencias(
@@ -152,6 +153,7 @@ function DashboardPage() {
       conformes,
       naoConformes,
       acoes,
+      extras,
       pctConforme,
       turnos,
       porSetor,
@@ -256,7 +258,7 @@ function DashboardPage() {
           title="Total de registros"
           value={stats.total}
           icon={<Activity className="h-4 w-4" />}
-          hint={`Esperado: ${stats.esperados}`}
+          hint={`Esperado: ${stats.esperados}${stats.extras > 0 ? ` · ${stats.extras} extra(s)` : ""}`}
         />
         <KpiCard
           title="Conformidade"
@@ -273,7 +275,7 @@ function DashboardPage() {
           accent={stats.naoConformes > 0 ? "destructive" : undefined}
         />
         <KpiCard
-          title="Aderência 6x1"
+          title="Aderência 5x2"
           value={`${stats.aderencia}%`}
           icon={<TrendingUp className="h-4 w-4" />}
           hint={`${stats.realizados} / ${stats.esperados} limpezas previstas`}
@@ -314,7 +316,7 @@ function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Aderência por turno</CardTitle>
-            <CardDescription>Limpezas realizadas vs. esperadas na escala 6x1</CardDescription>
+            <CardDescription>Limpezas realizadas vs. esperadas na escala 5x2</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>

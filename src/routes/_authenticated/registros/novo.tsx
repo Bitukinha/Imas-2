@@ -16,7 +16,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Upload, Camera, X } from "lucide-react";
-import { turnoAtual, turnoLabel } from "@/lib/turno";
+import { isExtra, turnoAtual, turnoLabel, TURNOS } from "@/lib/turno";
 import { listImasAtivos } from "@/server/imas";
 import { listUsuariosPorPapel } from "@/server/usuarios";
 import { uploadArquivo } from "@/server/arquivos";
@@ -126,6 +126,7 @@ function NovoRegistroPage() {
           <CardTitle className="flex items-center gap-2">
             Turno atual{" "}
             <Badge className="bg-primary text-primary-foreground">{turnoLabel(turno)}</Badge>
+            {isExtra(new Date()) && <Badge variant="secondary">Extra</Badge>}
           </CardTitle>
           <CardDescription>Registrado em {new Date().toLocaleString("pt-BR")}</CardDescription>
         </CardHeader>
@@ -182,9 +183,11 @@ function NovoRegistroPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="A">Turno A (06:00 – 14:20)</SelectItem>
-                <SelectItem value="B">Turno B (14:20 – 22:40)</SelectItem>
-                <SelectItem value="C">Turno C (22:40 – 06:00)</SelectItem>
+                {TURNOS.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {turnoLabel(t)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -31,6 +31,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isExtra } from "@/lib/turno";
 import { SignedImage } from "@/components/SignedImage";
 import { EditarRegistroDialog } from "@/components/EditarRegistroDialog";
 import { deleteRegistro, listRegistros, listRegistrosParaExport } from "@/server/registros";
@@ -242,6 +243,7 @@ function RegistrosPage() {
                       <div className="mt-1 text-sm text-muted-foreground">{r.setorNome}</div>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Badge variant="outline">Turno {r.turno}</Badge>
+                        {isExtra(r.dataHora) && <Badge variant="secondary">Extra</Badge>}
                         <span>{new Date(r.dataHora).toLocaleString("pt-BR")}</span>
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">
@@ -286,6 +288,11 @@ function RegistrosPage() {
                       <TableCell>{new Date(r.dataHora).toLocaleString("pt-BR")}</TableCell>
                       <TableCell>
                         <Badge variant="outline">Turno {r.turno}</Badge>
+                        {isExtra(r.dataHora) && (
+                          <Badge variant="secondary" className="ml-1">
+                            Extra
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="font-medium">{r.imaCodigo}</TableCell>
                       <TableCell>{r.setorNome}</TableCell>
@@ -403,7 +410,10 @@ function RegistrosPage() {
                   label="Data/Hora"
                   value={new Date(detalhe.dataHora).toLocaleString("pt-BR")}
                 />
-                <Info label="Turno" value={`Turno ${detalhe.turno}`} />
+                <Info
+                  label="Turno"
+                  value={`Turno ${detalhe.turno}${isExtra(detalhe.dataHora) ? " (extra)" : ""}`}
+                />
                 <Info label="Ímã" value={detalhe.imaCodigo ?? "—"} />
                 <Info label="Setor" value={detalhe.setorNome ?? "—"} />
                 <Info label="Responsável" value={detalhe.responsavelNome ?? "—"} />
